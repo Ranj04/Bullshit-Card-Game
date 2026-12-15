@@ -20,6 +20,8 @@ export const createApp = (options: CreateAppOptions = {}) => {
   const enableLivereload = options.enableLivereload ?? isDevelopment;
 
   if (enableLivereload) {
+    // Dev-only packages, loaded lazily so production never requires them.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const livereload = require("livereload");
     const liveReloadServer = livereload.createServer({
       exts: ["ejs", "css", "js"],
@@ -38,6 +40,7 @@ export const createApp = (options: CreateAppOptions = {}) => {
   app.set("io", initSockets(httpServer));
 
   if (enableLivereload) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const connectLivereload = require("connect-livereload");
     app.use(connectLivereload());
   }

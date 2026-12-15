@@ -31,7 +31,7 @@ if (
 
 export const sessionMiddleware = session({
   store: new PgSession({
-    // @ts-ignore
+    // @ts-expect-error connect-pg-simple types do not accept the pg-promise pool
     pool: db.$pool,
     tableName: "session",
   }),
