@@ -13,7 +13,9 @@
     "migrate:create": "node-pg-migrate create -j ts -- ",
     "migrate:up": "tsx node_modules/node-pg-migrate/bin/node-pg-migrate up",
     "migrate:down": "tsx node_modules/node-pg-migrate/bin/node-pg-migrate down",
-    "test": "vitest run"
+    "test": "vitest run",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.frontend.json"
   },
   "keywords": [],
   "author": "",
