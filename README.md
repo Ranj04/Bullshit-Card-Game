@@ -1,18 +1,18 @@
 # Bullshit Card Game
 
-A real-time multiplayer card game built with Node.js, Express, Socket.io, and PostgreSQL. Play the classic bluffing card game with friends online!
+A multiplayer lobby for the Bullshit card game, built with Node.js, Express, Socket.io and PostgreSQL. Accounts, game rooms and live lobby chat work today; the card play itself is not built yet (see [Status](#status)).
 
 ![Node.js](https://img.shields.io/badge/Node.js-22-339933?logo=node.js&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6.0-3178C6?logo=typescript&logoColor=white)
 ![Socket.io](https://img.shields.io/badge/Socket.io-4.8-010101?logo=socket.io&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
-![Express](https://img.shields.io/badge/Express-5.1-000000?logo=express&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
 
 ## About The Game
 
 **Bullshit** (also known as "Cheat" or "I Doubt It") is a classic bluffing card game where players try to get rid of all their cards by playing them face-down and announcing their rank. Other players can challenge if they suspect someone is lying!
 
-### Game Rules
+### Game Rules (planned, not implemented yet)
 - Players take turns playing 1-4 cards face-down, announcing the rank (e.g., "Two 7s")
 - Ranks must be played in sequence (Aces, 2s, 3s... Kings, then back to Aces)
 - **Bluff:** You can lie about the cards you're playing
@@ -21,27 +21,32 @@ A real-time multiplayer card game built with Node.js, Express, Socket.io, and Po
   - If you're wrong: you pick up the pile
 - **Win:** First player to empty their hand wins!
 
-## Features
+## Status
 
-### Core Functionality
-- **User Authentication** - Secure signup/login with bcrypt password hashing
-- **Real-time Multiplayer** - Socket.io powered live game updates
-- **Game Lobby** - Browse, create, and join games (2-6 players)
-- **Live Chat** - In-game and lobby chat with message history
-- **Responsive Design** - Play on desktop or mobile
+### Working today
+- **Accounts**: sign up, log in and log out, with bcrypt-hashed passwords and sessions stored in PostgreSQL
+- **Game lobby**: list open games, create a game (2-6 players), join and leave games
+- **Game room page**: shows the game's players and seats while it waits for players
+- **Lobby chat**: messages are saved to PostgreSQL, broadcast to connected players over Socket.io, and the recent history loads when you open the lobby
+- **Layout**: CSS with a few breakpoints for smaller screens
+
+### Planned
+- Dealing cards, taking turns, playing cards face down and calling "Bullshit" (the game page shows "Start Game (Coming Soon)")
+- Live game-state updates over Socket.io
+- In-game chat (the game page has a chat panel, but it is not wired up)
 
 ### Technical Highlights
-- **Full-Stack TypeScript** - Type-safe code across the entire application
-- **PostgreSQL Database** - Persistent storage with migrations
-- **Session Management** - Secure cookie-based sessions stored in PostgreSQL
-- **WebSocket Integration** - Real-time bidirectional communication
-- **Modern Build Pipeline** - Vite for fast frontend bundling
+- **TypeScript** across the backend, frontend and shared types
+- **PostgreSQL** with node-pg-migrate migrations
+- **Sessions** in signed cookies, stored in PostgreSQL (connect-pg-simple)
+- **Socket.io** for the lobby chat broadcast
+- **Vite** for the frontend bundle
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| **Runtime** | Node.js 22 |
+| **Runtime** | Node.js 22+ |
 | **Framework** | Express 5 |
 | **Language** | TypeScript |
 | **Database** | PostgreSQL |
@@ -72,18 +77,18 @@ A real-time multiplayer card game built with Node.js, Express, Socket.io, and Po
                               ▼
 ┌─────────────────────────────────────────────────────────────┐
 │                      PostgreSQL                              │
-│  ┌───────┐ ┌───────┐ ┌─────────┐ ┌──────────┐ ┌──────────┐  │
-│  │ users │ │ games │ │ players │ │ messages │ │ sessions │  │
-│  └───────┘ └───────┘ └─────────┘ └──────────┘ └──────────┘  │
+│  ┌───────┐ ┌───────┐ ┌──────────────┐ ┌───────────────┐      │
+│  │ users │ │ games │ │ game_players │ │ chat_messages │ ...  │
+│  └───────┘ └───────┘ └──────────────┘ └───────────────┘      │
 └─────────────────────────────────────────────────────────────┘
 ```
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js 22+
+- Node.js 22+ (the TypeScript migrations rely on Node's built-in type stripping)
 - PostgreSQL 14+
-- npm or yarn
+- npm
 
 ### Installation
 
@@ -100,10 +105,10 @@ A real-time multiplayer card game built with Node.js, Express, Socket.io, and Po
 
 3. **Set up environment variables**
    ```bash
-   # Create .env file with the following:
-   DATABASE_URL=postgresql://user:password@localhost:5432/bullshit_game
-   SESSION_SECRET=your-secret-key
+   cp .env.example .env
+   # then edit DATABASE_URL (and SESSION_SECRET if you like)
    ```
+   Outside production, a missing `SESSION_SECRET` falls back to a random per-process secret (sessions reset on restart). With `NODE_ENV=production` the server refuses to start without one.
 
 4. **Create the database**
    ```bash
@@ -130,8 +135,11 @@ A real-time multiplayer card game built with Node.js, Express, Socket.io, and Po
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start development server with hot reload |
-| `npm run build` | Build for production |
-| `npm start` | Run production server |
+| `npm run build` | Build for production into `dist/` |
+| `npm start` | Run migrations, then the production server with `NODE_ENV=production` (needs `npm run build` first and `SESSION_SECRET` set) |
+| `npm test` | Run the vitest test suite (no database needed) |
+| `npm run typecheck` | Type-check the backend, frontend and shared code |
+| `npm run lint` | Run ESLint |
 | `npm run migrate:up` | Run database migrations |
 | `npm run migrate:down` | Rollback last migration |
 
@@ -153,18 +161,19 @@ A real-time multiplayer card game built with Node.js, Express, Socket.io, and Po
 │   │   └── *.ts           # Client-side TypeScript
 │   └── shared/            # Shared types
 ├── migrations/            # Database migrations
-├── public/                # Static assets
-└── scripts/               # Build scripts
+├── scripts/               # Build scripts
+└── test/                  # Vitest tests
 ```
 
 ## Database Schema
 
 ```sql
-users          → User accounts (id, username, email, password_hash)
-games          → Game instances (id, name, state, max_players, current_turn)
-game_players   → Player-game relationships (hand, position)
-messages       → Chat messages (user_id, game_id, content)
-sessions       → Express sessions
+users          → User accounts (id, username, email, password [bcrypt hash], created_at)
+games          → Game instances (id, name, created_by, state, max_players, current_turn, current_rank)
+game_players   → Player-game relationships (game_id, user_id, hand, position)
+chat_messages  → Lobby chat (user_id, message, created_at)
+messages       → Per-game chat (user_id, game_id, message); created but not used yet
+session        → Express sessions (connect-pg-simple)
 ```
 
 ## Deployment
@@ -175,9 +184,9 @@ This project is configured for deployment on Railway:
 2. Add a PostgreSQL database
 3. Set environment variables:
    - `DATABASE_PUBLIC_URL` (auto-set by Railway)
-   - `SESSION_SECRET`
-   - `NODE_ENV=production`
-4. Deploy!
+   - `SESSION_SECRET` (required: the server refuses to start in production without it; generate one with `openssl rand -hex 32`)
+   - `NODE_ENV=production` (`npm start` also sets it for the server process)
+4. Deploy. `npm start` runs pending migrations before starting the server.
 
 ## License
 
