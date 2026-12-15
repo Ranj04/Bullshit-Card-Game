@@ -1,6 +1,7 @@
 import db from "../connection";
 import {
   JOIN_GAME,
+  LOCK_GAME,
   LEAVE_GAME,
   GET_GAME_PLAYERS,
   GET_PLAYER_IN_GAME,
@@ -12,8 +13,16 @@ import type { GamePlayer } from "../../../shared/types";
 
 export type { GamePlayer };
 
-const join = async (gameId: number, userId: number): Promise<GamePlayer> => {
-  return await db.one<GamePlayer>(JOIN_GAME, [gameId, userId]);
+const join = async (
+  gameId: number,
+  userId: number,
+): Promise<GamePlayer | null> => {
+  // Lock the game row first so concurrent joins are serialized; the
+  // conditional insert then sees every committed player when it counts seats.
+  return await db.tx(async (t) => {
+    await t.oneOrNone(LOCK_GAME, [gameId]);
+    return await t.oneOrNone<GamePlayer>(JOIN_GAME, [gameId, userId]);
+  });
 };
 
 const leave = async (gameId: number, userId: number): Promise<void> => {
@@ -61,4 +70,3 @@ export {
   updateHand,
   getUserGames,
 };
-

@@ -14,6 +14,6 @@ SELECT
   users.username
 FROM chat_messages
 JOIN users ON users.id = chat_messages.user_id
-ORDER BY chat_messages.created_at DESC
+ORDER BY chat_messages.created_at DESC, chat_messages.id DESC
 LIMIT $1
 `;

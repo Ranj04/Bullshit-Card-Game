@@ -23,17 +23,29 @@ router.post("/", async (request, response) => {
     return;
   }
 
-  if (!name || name.trim().length === 0) {
-    response.status(400).json({ error: "Game name is required" });
+  if (
+    typeof name !== "string" ||
+    name.trim().length < 1 ||
+    name.trim().length > 100
+  ) {
+    response.status(400).json({ error: "Game name must be 1-100 characters" });
+    return;
+  }
+
+  const parsedMaxPlayers = maxPlayers === undefined ? 4 : Number(maxPlayers);
+  if (
+    !Number.isInteger(parsedMaxPlayers) ||
+    parsedMaxPlayers < 2 ||
+    parsedMaxPlayers > 6
+  ) {
+    response
+      .status(400)
+      .json({ error: "Max players must be an integer from 2-6" });
     return;
   }
 
   try {
-    const game = await Games.create(
-      name.trim(),
-      user.id,
-      maxPlayers ? parseInt(maxPlayers, 10) : 4,
-    );
+    const game = await Games.create(name.trim(), user.id, parsedMaxPlayers);
 
     // Auto-join the creator to the game
     await GamePlayers.join(game.id, user.id);
@@ -93,10 +105,15 @@ router.get("/:id", async (request, response) => {
 // POST /games/:id/join - Join a game
 router.post("/:id/join", async (request, response) => {
   const { user } = request.session;
-  const gameId = parseInt(request.params.id, 10);
+  const gameId = Number(request.params.id);
 
   if (!user) {
     response.status(401).json({ error: "Not authenticated" });
+    return;
+  }
+
+  if (!Number.isInteger(gameId) || gameId <= 0) {
+    response.status(400).json({ error: "Invalid game ID" });
     return;
   }
 
@@ -113,13 +130,6 @@ router.post("/:id/join", async (request, response) => {
       return;
     }
 
-    const playerCount = await GamePlayers.getPlayerCount(gameId);
-
-    if (playerCount >= game.max_players) {
-      response.status(400).json({ error: "Game is full" });
-      return;
-    }
-
     const existingPlayer = await GamePlayers.getPlayerInGame(gameId, user.id);
 
     if (existingPlayer) {
@@ -127,7 +137,11 @@ router.post("/:id/join", async (request, response) => {
       return;
     }
 
-    await GamePlayers.join(gameId, user.id);
+    const player = await GamePlayers.join(gameId, user.id);
+    if (!player) {
+      response.status(400).json({ error: "Game is full" });
+      return;
+    }
     response.redirect(`/games/${gameId}`);
   } catch (error) {
     console.error("Failed to join game:", error);
@@ -138,14 +152,30 @@ router.post("/:id/join", async (request, response) => {
 // POST /games/:id/leave - Leave a game
 router.post("/:id/leave", async (request, response) => {
   const { user } = request.session;
-  const gameId = parseInt(request.params.id, 10);
+  const gameId = Number(request.params.id);
 
   if (!user) {
     response.status(401).json({ error: "Not authenticated" });
     return;
   }
 
+  if (!Number.isInteger(gameId) || gameId <= 0) {
+    response.status(400).json({ error: "Invalid game ID" });
+    return;
+  }
+
   try {
+    const game = await Games.getById(gameId);
+    if (!game) {
+      response.status(404).json({ error: "Game not found" });
+      return;
+    }
+
+    if (game.state !== "waiting") {
+      response.status(400).json({ error: "Cannot leave a game in progress" });
+      return;
+    }
+
     await GamePlayers.leave(gameId, user.id);
     response.redirect("/lobby");
   } catch (error) {
@@ -155,4 +185,3 @@ router.post("/:id/leave", async (request, response) => {
 });
 
 export default router;
-

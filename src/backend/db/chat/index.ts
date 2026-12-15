@@ -6,7 +6,7 @@ const list = async (limit: number = 50) => {
   return await db.manyOrNone<ChatMessage>(RECENT_MESSAGES, [limit]);
 };
 
-const create = async (user_id: string, message: string) => {
+const create = async (user_id: number, message: string) => {
   return await db.one(CREATE_MESSAGE, [user_id, message]);
 };
 

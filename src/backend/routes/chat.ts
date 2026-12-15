@@ -14,13 +14,17 @@ router.post("/", async (request, response) => {
     return;
   }
 
-  if (!message || message.trim().length === 0) {
-    response.status(400).json({ error: "Message cannot be empty" });
+  if (
+    typeof message !== "string" ||
+    message.trim().length < 1 ||
+    message.trim().length > 500
+  ) {
+    response.status(400).json({ error: "Message must be 1-500 characters" });
     return;
   }
 
   try {
-    const chatMessage = await Chat.create(user.id.toString(), message.trim());
+    const chatMessage = await Chat.create(user.id, message.trim());
 
     // Broadcast message to all connected clients
     const io = request.app.get("io");

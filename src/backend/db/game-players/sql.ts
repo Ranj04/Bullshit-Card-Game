@@ -1,12 +1,31 @@
+export const LOCK_GAME = `
+SELECT id FROM games WHERE id = $1 FOR UPDATE
+`;
+
 export const JOIN_GAME = `
 INSERT INTO game_players (game_id, user_id, position)
-VALUES ($1, $2, (SELECT COALESCE(MAX(position), 0) + 1 FROM game_players WHERE game_id = $1))
+SELECT
+  games.id,
+  $2,
+  (SELECT COALESCE(MAX(position), 0) + 1 FROM game_players WHERE game_id = games.id)
+FROM games
+WHERE games.id = $1
+  AND games.state = 'waiting'
+  AND (
+    SELECT COUNT(*)
+    FROM game_players
+    WHERE game_players.game_id = games.id
+  ) < games.max_players
 RETURNING id, game_id, user_id, position, joined_at
 `;
 
 export const LEAVE_GAME = `
 DELETE FROM game_players
-WHERE game_id = $1 AND user_id = $2
+USING games
+WHERE game_players.game_id = $1
+  AND game_players.user_id = $2
+  AND games.id = game_players.game_id
+  AND games.state = 'waiting'
 `;
 
 export const GET_GAME_PLAYERS = `
@@ -52,4 +71,3 @@ JOIN games ON games.id = game_players.game_id
 WHERE game_players.user_id = $1
 ORDER BY game_players.joined_at DESC
 `;
-
