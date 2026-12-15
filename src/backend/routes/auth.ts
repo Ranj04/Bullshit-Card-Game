@@ -5,6 +5,16 @@ const router = express.Router();
 const INVALID_CREDENTIALS = "Invalid username or password";
 const SIGNUP_FAILURE =
   "Could not create account. The username or email may already be in use.";
+const SERVER_FAILURE = "Something went wrong. Please try again.";
+
+// PostgreSQL unique_violation: the username or email is already taken.
+const isUniqueViolation = (error: unknown): boolean =>
+  typeof error === "object" &&
+  error !== null &&
+  (error as { code?: unknown }).code === "23505";
+
+const isInvalidCredentials = (error: unknown): boolean =>
+  error instanceof Error && error.message === INVALID_CREDENTIALS;
 
 const establishSession = async (
   request: express.Request,
@@ -75,8 +85,13 @@ router.post("/signup", async (request, response) => {
     const user = await Auth.signup(username, email, password);
     await establishSession(request, user);
     response.redirect("/lobby");
-  } catch {
-    response.status(400).render("auth/signup", { error: SIGNUP_FAILURE });
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      response.status(400).render("auth/signup", { error: SIGNUP_FAILURE });
+      return;
+    }
+    console.error("Signup failed:", error);
+    response.status(500).render("auth/signup", { error: SERVER_FAILURE });
   }
 });
 
@@ -98,8 +113,13 @@ router.post("/login", async (request, response) => {
     const user = await Auth.login(username, password);
     await establishSession(request, user);
     response.redirect("/lobby");
-  } catch {
-    response.status(401).render("auth/login", { error: INVALID_CREDENTIALS });
+  } catch (error) {
+    if (isInvalidCredentials(error)) {
+      response.status(401).render("auth/login", { error: INVALID_CREDENTIALS });
+      return;
+    }
+    console.error("Login failed:", error);
+    response.status(500).render("auth/login", { error: SERVER_FAILURE });
   }
 });
 

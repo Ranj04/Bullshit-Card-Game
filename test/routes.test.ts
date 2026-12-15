@@ -98,7 +98,9 @@ const createTestApp = () => {
 describe("route validation and authentication behavior", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.authLogin.mockRejectedValue(new Error("database connection leaked"));
+    mocks.authLogin.mockRejectedValue(
+      new Error("Invalid username or password"),
+    );
   });
 
   it("shows only the generic login error", async () => {
@@ -109,7 +111,50 @@ describe("route validation and authentication behavior", () => {
 
     expect(response.status).toBe(401);
     expect(response.text).toContain("Invalid username or password");
+  });
+
+  it("reports a database failure during login as a server error without leaking it", async () => {
+    mocks.authLogin.mockRejectedValue(new Error("database connection leaked"));
+    const response = await dispatch(createTestApp(), "POST", "/auth/login", {
+      username: "tester",
+      password: "wrong-password",
+    });
+
+    expect(response.status).toBe(500);
     expect(response.text).not.toContain("database connection leaked");
+    expect(response.text).not.toContain("Invalid username or password");
+  });
+
+  it("treats a duplicate username or email as a signup error", async () => {
+    mocks.authSignup.mockRejectedValue(
+      Object.assign(
+        new Error("duplicate key value violates unique constraint"),
+        {
+          code: "23505",
+        },
+      ),
+    );
+    const response = await dispatch(createTestApp(), "POST", "/auth/signup", {
+      username: "tester",
+      email: "tester@example.com",
+      password: "password123",
+    });
+
+    expect(response.status).toBe(400);
+    expect(response.text).toContain("may already be in use");
+    expect(response.text).not.toContain("duplicate key");
+  });
+
+  it("reports other signup failures as a server error", async () => {
+    mocks.authSignup.mockRejectedValue(new Error("connection refused"));
+    const response = await dispatch(createTestApp(), "POST", "/auth/signup", {
+      username: "tester",
+      email: "tester@example.com",
+      password: "password123",
+    });
+
+    expect(response.status).toBe(500);
+    expect(response.text).not.toContain("connection refused");
   });
 
   it.each([
