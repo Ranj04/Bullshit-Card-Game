@@ -1,6 +1,7 @@
 import socketIo from "socket.io-client";
 import type { ChatMessage } from "../shared/types";
 import * as messageKeys from "../shared/chat-keys";
+import { orderUniqueChatMessages } from "./lib/order-chat-messages";
 import { createMessageElement } from "./lib/render-message";
 
 const socket = socketIo();
@@ -17,8 +18,18 @@ if (!listing || !messageText || !submitButton) {
   // Chat elements not found on this page
 } else {
   let isFirstMessage = true;
+  let isHistoryLoaded = false;
+  let isSending = false;
+  let bufferedMessages: ChatMessage[] = [];
+  const renderedMessageIds = new Set<number>();
 
   const appendMessage = (chatMessage: ChatMessage) => {
+    if (renderedMessageIds.has(chatMessage.id)) {
+      return;
+    }
+
+    renderedMessageIds.add(chatMessage.id);
+
     // Clear placeholder on first message
     if (isFirstMessage) {
       listing.replaceChildren();
@@ -30,34 +41,66 @@ if (!listing || !messageText || !submitButton) {
   };
 
   socket.on(messageKeys.CHAT_MESSAGE(), (msg: ChatMessage) => {
-    appendMessage(msg);
+    if (isHistoryLoaded) {
+      appendMessage(msg);
+    } else {
+      bufferedMessages.push(msg);
+    }
   });
 
-  void fetch("/chat", { credentials: "include" })
-    .then((response) => (response.ok ? response.json() : null))
-    .then((data: { messages?: ChatMessage[] } | null) => {
-      data?.messages?.forEach(appendMessage);
-    })
-    .catch(() => undefined);
+  const loadHistory = async () => {
+    let historyMessages: ChatMessage[] = [];
+
+    try {
+      const response = await fetch("/chat", { credentials: "include" });
+      if (response.ok) {
+        const data = (await response.json()) as { messages?: ChatMessage[] };
+        historyMessages = data.messages ?? [];
+      }
+    } catch {
+      // Buffered live messages are still rendered when history cannot be loaded.
+    } finally {
+      const initialMessages = orderUniqueChatMessages(
+        historyMessages,
+        bufferedMessages,
+      );
+      bufferedMessages = [];
+      isHistoryLoaded = true;
+      initialMessages.forEach(appendMessage);
+    }
+  };
+
+  void loadHistory();
 
   const sendMessage = async () => {
     const message = messageText.value.trim();
 
-    if (message.length > 0) {
-      try {
-        const response = await fetch("/chat/", {
-          method: "POST",
-          body: JSON.stringify({ message }),
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-        });
+    if (message.length === 0 || isSending) {
+      return;
+    }
 
-        if (response.ok) {
-          messageText.value = "";
-        }
-      } catch {
-        // Keep the message available for retry when the request fails.
+    isSending = true;
+    messageText.value = "";
+    submitButton.disabled = true;
+
+    try {
+      const response = await fetch("/chat/", {
+        method: "POST",
+        body: JSON.stringify({ message }),
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      if (!response.ok && messageText.value === "") {
+        messageText.value = message;
       }
+    } catch {
+      if (messageText.value === "") {
+        messageText.value = message;
+      }
+    } finally {
+      isSending = false;
+      submitButton.disabled = false;
     }
   };
 
