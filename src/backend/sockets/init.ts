@@ -23,6 +23,7 @@ export const initSockets = (httpServer: HttpServer) => {
 
     if (!session?.user) {
       logger.warn("Socket connection without user session");
+      socket.disconnect(true);
       return;
     }
 
