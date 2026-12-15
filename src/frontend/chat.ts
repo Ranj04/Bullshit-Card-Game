@@ -1,6 +1,7 @@
 import socketIo from "socket.io-client";
 import type { ChatMessage } from "../shared/types";
 import * as messageKeys from "../shared/chat-keys";
+import { createMessageElement } from "./lib/render-message";
 
 const socket = socketIo();
 const listing = document.querySelector<HTMLDivElement>("#message-listing");
@@ -17,68 +18,58 @@ if (!listing || !messageText || !submitButton) {
 } else {
   let isFirstMessage = true;
 
-  const appendMessage = (username: string, timestamp: Date, message: string) => {
+  const appendMessage = (chatMessage: ChatMessage) => {
     // Clear placeholder on first message
     if (isFirstMessage) {
-      listing.innerHTML = "";
+      listing.replaceChildren();
       isFirstMessage = false;
     }
 
-    const messageDiv = document.createElement("div");
-    messageDiv.className = "chat-message";
-
-    const time = new Date(timestamp).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-
-    messageDiv.innerHTML = `
-      <div class="chat-message-content">
-        <div class="chat-message-author">${username}</div>
-        <span>${message}</span>
-        <span style="font-size: 0.75rem; color: var(--color-gray-500); margin-left: 0.5rem;">${time}</span>
-      </div>
-    `;
-    listing.appendChild(messageDiv);
+    listing.appendChild(createMessageElement(document, chatMessage));
     listing.scrollTop = listing.scrollHeight;
   };
 
-  socket.on(
-    messageKeys.CHAT_LISTING(),
-    ({ messages }: { messages: ChatMessage[] }) => {
-      messages.forEach((msg) => {
-        appendMessage(msg.username, msg.created_at, msg.message);
-      });
-    },
-  );
-
   socket.on(messageKeys.CHAT_MESSAGE(), (msg: ChatMessage) => {
-    appendMessage(msg.username, msg.created_at, msg.message);
+    appendMessage(msg);
   });
 
-  const sendMessage = () => {
+  void fetch("/chat", { credentials: "include" })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data: { messages?: ChatMessage[] } | null) => {
+      data?.messages?.forEach(appendMessage);
+    })
+    .catch(() => undefined);
+
+  const sendMessage = async () => {
     const message = messageText.value.trim();
 
     if (message.length > 0) {
-      fetch("/chat/", {
-        method: "POST",
-        body: JSON.stringify({ message }),
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-      });
-      messageText.value = "";
+      try {
+        const response = await fetch("/chat/", {
+          method: "POST",
+          body: JSON.stringify({ message }),
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+        });
+
+        if (response.ok) {
+          messageText.value = "";
+        }
+      } catch {
+        // Keep the message available for retry when the request fails.
+      }
     }
   };
 
   submitButton.addEventListener("click", (event) => {
     event.preventDefault();
-    sendMessage();
+    void sendMessage();
   });
 
   messageText.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      sendMessage();
+      void sendMessage();
     }
   });
 }
