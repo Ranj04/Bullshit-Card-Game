@@ -1,7 +1,6 @@
 {
-  "name": "term-project-team-f",
+  "name": "bullshit-card-game",
   "version": "1.0.0",
-  "main": "index.js",
   "scripts": {
     "build:backend": "tsc && node scripts/copy-views.js",
     "build:frontend": "vite build",
@@ -19,9 +18,8 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
+  "description": "Multiplayer Bullshit card game lobby with accounts, game rooms and chat (Express, Socket.io, PostgreSQL)",
   "dependencies": {
-    "@types/node-pg-migrate": "^2.3.1",
     "bcrypt": "^6.0.0",
     "body-parser": "^2.2.0",
     "connect-pg-simple": "^10.0.0",
@@ -46,8 +44,6 @@
     "@types/livereload": "^0.9.5",
     "@types/morgan": "^1.9.10",
     "@types/node": "^24.6.0",
-    "@types/socket.io": "^3.0.1",
-    "@types/socket.io-client": "^1.4.36",
     "@types/supertest": "^7.2.1",
     "@typescript-eslint/eslint-plugin": "^8.46.0",
     "@typescript-eslint/parser": "^8.46.0",
@@ -57,6 +53,7 @@
     "eslint": "^9.37.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.4",
+    "glob": "^15.0.5",
     "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
     "lint-staged": "^16.2.3",
@@ -75,5 +72,8 @@
   },
   "lint-staged": {
     "**/*": "prettier --write --ignore-unknown"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
