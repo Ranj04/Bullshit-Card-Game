@@ -52,7 +52,7 @@
     "autoprefixer": "^10.4.21",
     "concurrently": "^10.1.0",
     "connect-livereload": "^0.6.1",
-    "eslint": "^9.37.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-prettier": "^5.5.4",
     "glob": "^15.0.5",
