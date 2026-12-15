@@ -11,7 +11,9 @@
           <span><%= typeof headerText !== 'undefined' ? headerText : 'Welcome,' %></span>
           <span class="username"><%= user.username %></span>
         </div>
-        <a href="/auth/logout" class="btn btn-secondary btn-sm">Logout</a>
+        <form method="post" action="/auth/logout">
+          <button type="submit" class="btn btn-secondary btn-sm">Logout</button>
+        </form>
       <% } %>
     </nav>
   </div>
