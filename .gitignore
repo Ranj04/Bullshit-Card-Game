@@ -1,3 +1,12 @@
 node_modules/
 dist/
 .env
+.env.*
+!.env.example
+logs/
+*.log
+.DS_Store
+.claude/settings.local.json
+
+# Dev bundle written by `npm run dev:frontend` (vite --mode development)
+src/backend/public/
