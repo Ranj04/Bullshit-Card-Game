@@ -190,6 +190,21 @@ describe("route validation and authentication behavior", () => {
     },
   );
 
+  it("redirects when the locked join returns an existing member", async () => {
+    mocks.gamesGetById.mockResolvedValue({ id: 12, state: "waiting" });
+    mocks.playersJoin.mockResolvedValue({
+      game_id: 12,
+      user_id: testUser.id,
+    });
+
+    const response = await dispatch(createTestApp(), "POST", "/games/12/join");
+
+    expect(response.status).toBe(302);
+    expect(response.headers.location).toBe("/games/12");
+    expect(mocks.playersJoin).toHaveBeenCalledWith(12, testUser.id);
+    expect(mocks.playersGetInGame).not.toHaveBeenCalled();
+  });
+
   it("makes logout POST-only", async () => {
     const app = createTestApp();
     const getResponse = await dispatch(app, "GET", "/auth/logout");

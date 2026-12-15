@@ -130,13 +130,6 @@ router.post("/:id/join", async (request, response) => {
       return;
     }
 
-    const existingPlayer = await GamePlayers.getPlayerInGame(gameId, user.id);
-
-    if (existingPlayer) {
-      response.redirect(`/games/${gameId}`);
-      return;
-    }
-
     const player = await GamePlayers.join(gameId, user.id);
     if (!player) {
       response.status(400).json({ error: "Game is full" });

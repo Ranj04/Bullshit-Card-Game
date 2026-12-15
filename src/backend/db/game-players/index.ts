@@ -21,7 +21,23 @@ const join = async (
   // conditional insert then sees every committed player when it counts seats.
   return await db.tx(async (t) => {
     await t.oneOrNone(LOCK_GAME, [gameId]);
-    return await t.oneOrNone<GamePlayer>(JOIN_GAME, [gameId, userId]);
+    const existingPlayer = await t.oneOrNone<GamePlayer>(GET_PLAYER_IN_GAME, [
+      gameId,
+      userId,
+    ]);
+
+    if (existingPlayer) {
+      return existingPlayer;
+    }
+
+    const player = await t.oneOrNone<GamePlayer>(JOIN_GAME, [gameId, userId]);
+    if (player) {
+      return player;
+    }
+
+    // If another writer inserted the membership despite not taking the game
+    // lock, ON CONFLICT returns no row; recover the existing membership here.
+    return await t.oneOrNone<GamePlayer>(GET_PLAYER_IN_GAME, [gameId, userId]);
   });
 };
 

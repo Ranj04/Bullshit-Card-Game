@@ -16,6 +16,7 @@ WHERE games.id = $1
     FROM game_players
     WHERE game_players.game_id = games.id
   ) < games.max_players
+ON CONFLICT (game_id, user_id) DO NOTHING
 RETURNING id, game_id, user_id, position, joined_at
 `;
 
