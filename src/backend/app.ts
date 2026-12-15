@@ -1,0 +1,106 @@
+import bodyParser from "body-parser";
+import express from "express";
+import { createServer } from "http";
+import createHttpError from "http-errors";
+import morgan from "morgan";
+import * as path from "path";
+
+import { sessionMiddleware } from "./config/session";
+import logger from "./lib/logger";
+import { requireUser } from "./middleware";
+import * as routes from "./routes";
+import { initSockets } from "./sockets/init";
+
+export interface CreateAppOptions {
+  enableLivereload?: boolean;
+}
+
+export const createApp = (options: CreateAppOptions = {}) => {
+  const isDevelopment = process.env.NODE_ENV !== "production";
+  const enableLivereload = options.enableLivereload ?? isDevelopment;
+
+  if (enableLivereload) {
+    const livereload = require("livereload");
+    const liveReloadServer = livereload.createServer({
+      exts: ["ejs", "css", "js"],
+    });
+    liveReloadServer.watch([
+      path.join(__dirname, "views"),
+      path.join(__dirname, "public"),
+    ]);
+  }
+
+  const app = express();
+  const httpServer = createServer(app);
+
+  // Trust proxy for secure cookies behind Railway/load balancers
+  app.set("trust proxy", 1);
+  app.set("io", initSockets(httpServer));
+
+  if (enableLivereload) {
+    const connectLivereload = require("connect-livereload");
+    app.use(connectLivereload());
+  }
+
+  app.use(
+    morgan("dev", {
+      skip: (req) => req.url.startsWith("/.well-known/"),
+    }),
+  );
+  app.use(bodyParser.urlencoded());
+  app.use(bodyParser.json());
+
+  app.use(express.static(path.join(__dirname, "public")));
+  app.set("views", path.join(__dirname, "views"));
+  app.set("view engine", "ejs");
+
+  app.use(sessionMiddleware);
+
+  app.use("/", routes.root);
+  app.use("/auth", routes.auth);
+  app.use("/lobby", requireUser, routes.lobby);
+  app.use("/games", requireUser, routes.games);
+  app.use("/chat", requireUser, routes.chat);
+
+  app.use((_request, _response, next) => {
+    next(createHttpError(404));
+  });
+
+  app.use(
+    (
+      err: any,
+      req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      const status = err.status || 500;
+      const message = err.message || "Internal Server Error";
+      const isProduction = process.env.NODE_ENV === "production";
+
+      if (!req.url.startsWith("/.well-known/")) {
+        const errorMsg = `${message} (${req.method} ${req.url})`;
+
+        if (isProduction) {
+          logger.error(errorMsg, { stack: err.stack });
+          console.error(
+            `Error ${status}: ${message} - See logs/error.log for details`,
+          );
+        } else {
+          logger.error(errorMsg, err);
+        }
+      }
+
+      res.status(status).render("errors/error", {
+        status,
+        message,
+        stack: isProduction ? null : err.stack,
+      });
+    },
+  );
+
+  httpServer.on("error", (error) => {
+    logger.error("Server error:", error);
+  });
+
+  return { app, httpServer };
+};
